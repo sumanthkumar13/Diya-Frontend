@@ -22,11 +22,10 @@ const navigation = [
 ];
 
 export function Sidebar() {
-  const [location, setLocation] = useLocation();
+  const location = window.location.pathname;
 
   const handleSignOut = () => {
-    // In a real app, we would clear auth tokens here
-    setLocation("/landing");
+    window.location.href = "/landing";
   };
 
   return (
