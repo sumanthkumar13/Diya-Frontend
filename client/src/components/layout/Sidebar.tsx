@@ -22,7 +22,12 @@ const navigation = [
 ];
 
 export function Sidebar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  const handleSignOut = () => {
+    // In a real app, we would clear auth tokens here
+    setLocation("/landing");
+  };
 
   return (
     <div className="flex h-full w-64 flex-col bg-white border-r border-gray-200 shadow-sm">
@@ -59,7 +64,10 @@ export function Sidebar() {
       </div>
 
       <div className="p-4 border-t border-gray-100">
-        <button className="flex w-full items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
+        <button 
+          onClick={handleSignOut}
+          className="flex w-full items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+        >
           <LogOut className="h-5 w-5" />
           Sign Out
         </button>

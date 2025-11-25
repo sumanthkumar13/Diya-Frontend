@@ -11,6 +11,7 @@ import RetailerProfile from "@/pages/retailer-profile";
 import Khatabook from "@/pages/khatabook";
 import MyBusiness from "@/pages/business";
 import Analytics from "@/pages/analytics";
+import SettingsPage from "@/pages/settings";
 import LandingPage from "@/pages/landing";
 import LoginPage from "@/pages/login";
 import SignupFlow from "@/pages/signup";
@@ -54,6 +55,9 @@ function Router() {
       </Route>
       <Route path="/analytics">
         <AppLayout><Analytics /></AppLayout>
+      </Route>
+      <Route path="/settings">
+        <AppLayout><SettingsPage /></AppLayout>
       </Route>
 
       <Route component={NotFound} />
