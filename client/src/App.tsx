@@ -11,23 +11,53 @@ import RetailerProfile from "@/pages/retailer-profile";
 import Khatabook from "@/pages/khatabook";
 import MyBusiness from "@/pages/business";
 import Analytics from "@/pages/analytics";
+import LandingPage from "@/pages/landing";
+import LoginPage from "@/pages/login";
+import SignupFlow from "@/pages/signup";
+import OnboardingChecklist from "@/pages/onboarding";
 import NotFound from "@/pages/not-found";
+
+function AppLayout({ children }: { children: React.ReactNode }) {
+  return <Layout>{children}</Layout>;
+}
 
 function Router() {
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/orders" component={Orders} />
-        <Route path="/orders/:id" component={OrderDetail} />
-        <Route path="/retailers" component={Retailers} />
-        <Route path="/retailers/:id" component={RetailerProfile} />
-        <Route path="/khatabook" component={Khatabook} />
-        <Route path="/business" component={MyBusiness} />
-        <Route path="/analytics" component={Analytics} />
-        <Route component={NotFound} />
-      </Switch>
-    </Layout>
+    <Switch>
+      {/* Public Routes */}
+      <Route path="/landing" component={LandingPage} />
+      <Route path="/login" component={LoginPage} />
+      <Route path="/signup" component={SignupFlow} />
+      <Route path="/onboarding" component={OnboardingChecklist} />
+
+      {/* App Routes (Wrapped in Layout) */}
+      <Route path="/">
+        <AppLayout><Dashboard /></AppLayout>
+      </Route>
+      <Route path="/orders">
+        <AppLayout><Orders /></AppLayout>
+      </Route>
+      <Route path="/orders/:id">
+        {(params) => <AppLayout><OrderDetail /></AppLayout>}
+      </Route>
+      <Route path="/retailers">
+        <AppLayout><Retailers /></AppLayout>
+      </Route>
+      <Route path="/retailers/:id">
+        {(params) => <AppLayout><RetailerProfile /></AppLayout>}
+      </Route>
+      <Route path="/khatabook">
+        <AppLayout><Khatabook /></AppLayout>
+      </Route>
+      <Route path="/business">
+        <AppLayout><MyBusiness /></AppLayout>
+      </Route>
+      <Route path="/analytics">
+        <AppLayout><Analytics /></AppLayout>
+      </Route>
+
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
