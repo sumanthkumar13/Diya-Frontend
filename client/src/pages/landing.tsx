@@ -323,3 +323,4 @@ function SolutionCard({ title, desc, icon: Icon, color, bg }: any) {
     </div>
   );
 }
+//hel

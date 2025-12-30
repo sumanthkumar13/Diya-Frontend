@@ -1,18 +1,17 @@
-import { useState } from "react";
-import { 
-  Search, 
-  Plus, 
-  Edit2, 
-  MoreHorizontal, 
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import {
+  Search,
+  Plus,
+  Edit2,
   Filter,
   Package,
-  AlertTriangle,
   Eye,
-  EyeOff
+  EyeOff,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -25,77 +24,101 @@ import {
 } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  fetchProducts,
+  toggleProductActive,
+  toggleProductVisibility,
+} from "@/services/product";
+import {
+  fetchCategories,
+  fetchSubcategories,
+  createSubcategory,
+  fetchSubcategoriesByCategory,
+  fetchChildren
+} from "@/services/category";
 
-const mockProducts = [
-  {
-    id: "P001",
-    name: "Surf Excel Quick Wash 1kg",
-    category: "Household",
-    subcategory: "Detergents",
-    price: "₹180",
-    mrp: "₹210",
-    stock: 145,
-    status: "In Stock"
-  },
-  {
-    id: "P002",
-    name: "Parle-G Gold Biscuits (Box)",
-    category: "Snacks",
-    subcategory: "Biscuits",
-    price: "₹10",
-    mrp: "₹12",
-    stock: 500,
-    status: "In Stock"
-  },
-  {
-    id: "P003",
-    name: "Lux International Soap",
-    category: "Personal Care",
-    subcategory: "Soaps",
-    price: "₹120",
-    mrp: "₹140",
-    stock: 24,
-    status: "Low Stock"
-  },
-  {
-    id: "P004",
-    name: "Tata Salt 1kg",
-    category: "Groceries",
-    subcategory: "Essentials",
-    price: "₹22",
-    mrp: "₹25",
-    stock: 0,
-    status: "Out of Stock"
-  },
-  {
-    id: "P005",
-    name: "Maggi Masala Noodles 70g",
-    category: "Snacks",
-    subcategory: "Instant Food",
-    price: "₹12",
-    mrp: "₹14",
-    stock: 210,
-    status: "In Stock"
-  }
-];
+
+/**
+ * FINAL SAFE PRODUCT TYPE
+ * Fully aligned with ProductResponseDTO
+ */
+type Product = {
+  id: string;
+  name: string;
+  sku?: string;
+  categoryName?: string;
+  price: number;
+  mrp?: number;
+  stock: number;
+  status?: string;
+  isActive: boolean;
+  visibleToRetailer: boolean;
+};
 
 export default function MyBusiness() {
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetchCategories().then(setCategories);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [page, searchQuery]);
+
+  async function load() {
+    try {
+      setLoading(true);
+      const data = await fetchProducts(page, 20, searchQuery);
+      setProducts(data.content || []);
+    } catch (error) {
+      console.error("Failed to load products", error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const handleToggleActive = async (productId: string, active: boolean) => {
+    try {
+      await toggleProductActive(productId, active);
+      load(); // always re-sync with backend truth
+    } catch (error) {
+      console.error("Failed to toggle active status", error);
+    }
+  };
+
+  const handleToggleVisibility = async (
+    productId: string,
+    visible: boolean
+  ) => {
+    try {
+      await toggleProductVisibility(productId, visible);
+      load();
+    } catch (error) {
+      console.error("Failed to toggle visibility", error);
+    }
+  };
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-gray-900">Product Management</h1>
-          <p className="text-sm text-gray-500">Manage your catalog, pricing, and inventory.</p>
+          <h1 className="text-2xl font-display font-bold text-gray-900">
+            Product Management
+          </h1>
+          <p className="text-sm text-gray-500">
+            Manage your catalog, pricing, and inventory.
+          </p>
         </div>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white shadow-sm">
+        <Button
+          className="gap-2 bg-primary hover:bg-primary/90 text-white shadow-sm"
+          onClick={() => setLocation("/products/new")}
+        >
           <Plus className="h-4 w-4" />
           Add Product
         </Button>
@@ -103,25 +126,30 @@ export default function MyBusiness() {
 
       <Tabs defaultValue="products" className="w-full">
         <TabsList className="w-full justify-start bg-white border border-gray-200 rounded-xl p-1 mb-6 h-auto">
-          <TabsTrigger value="products" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">Products</TabsTrigger>
-          <TabsTrigger value="categories" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">Categories</TabsTrigger>
-          <TabsTrigger value="info" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">Business Info</TabsTrigger>
+          <TabsTrigger value="products">Products</TabsTrigger>
+          <TabsTrigger value="categories">Categories</TabsTrigger>
+          <TabsTrigger value="info">Business Info</TabsTrigger>
         </TabsList>
 
+        {/* PRODUCTS TAB */}
         <TabsContent value="products" className="space-y-4 mt-0">
-          {/* Filters Bar */}
+          {/* Filters */}
           <div className="flex flex-col md:flex-row gap-4 items-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <div className="relative flex-1 w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input 
-                placeholder="Search products..." 
+              <Input
+                placeholder="Search products..."
                 className="pl-10 bg-gray-50 border-gray-200 w-full"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setPage(0);
+                  setSearchQuery(e.target.value);
+                }}
               />
             </div>
-            <Button variant="outline" className="gap-2 bg-white whitespace-nowrap">
-              <Filter className="h-4 w-4" /> Filter Category
+            <Button variant="outline" className="gap-2 bg-white">
+              <Filter className="h-4 w-4" />
+              Filter Category
             </Button>
           </div>
 
@@ -137,39 +165,95 @@ export default function MyBusiness() {
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
+
               <TableBody>
-                {mockProducts.map((product) => (
-                  <TableRow key={product.id} className="hover:bg-gray-50/50">
+                {loading && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center text-gray-500">
+                      Loading products…
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {!loading && products.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center text-gray-500">
+                      No products found.
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {products.map((product) => (
+                  <TableRow key={product.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
-                          <Package className="h-5 w-5" />
+                        <div className="h-10 w-10 rounded-lg bg-gray-100 flex items-center justify-center">
+                          <Package className="h-5 w-5 text-gray-400" />
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900">{product.name}</p>
-                          <p className="text-xs text-gray-500">SKU: {product.id}</p>
+                          <p className="font-medium">{product.name}</p>
+                          <p className="text-xs text-gray-500">
+                            SKU: {product.sku || product.id}
+                          </p>
                         </div>
                       </div>
                     </TableCell>
+
                     <TableCell>
-                      <Badge variant="secondary" className="bg-gray-100 text-gray-600 hover:bg-gray-200 font-normal">
-                        {product.category}
+                      <Badge variant="secondary">
+                        {product.categoryName || "Uncategorized"}
                       </Badge>
                     </TableCell>
+
                     <TableCell>
-                      <div className="font-medium text-gray-900">{product.price}</div>
-                      <div className="text-xs text-gray-400 line-through">{product.mrp}</div>
+                      <div>₹{product.price}</div>
+                      {product.mrp && (
+                        <div className="text-xs text-gray-400 line-through">
+                          ₹{product.mrp}
+                        </div>
+                      )}
                     </TableCell>
+
                     <TableCell>{product.stock}</TableCell>
+
                     <TableCell>
-                      <StatusBadge status={product.status} />
+                      <StatusBadge
+                        status={
+                          product.status ||
+                          (product.stock > 0 ? "In Stock" : "Out of Stock")
+                        }
+                      />
                     </TableCell>
+
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-primary">
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            handleToggleVisibility(
+                              product.id,
+                              !product.visibleToRetailer
+                            )
+                          }
+                        >
+                          {product.visibleToRetailer ? (
+                            <Eye className="h-4 w-4" />
+                          ) : (
+                            <EyeOff className="h-4 w-4" />
+                          )}
+                        </Button>
+
+                        <Button variant="ghost" size="icon">
                           <Edit2 className="h-4 w-4" />
                         </Button>
-                        <Switch />
+
+                        <Switch
+                          checked={product.isActive}
+                          onCheckedChange={(val) =>
+                            handleToggleActive(product.id, val)
+                          }
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -179,15 +263,43 @@ export default function MyBusiness() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="categories">
-          <div className="p-12 text-center border-2 border-dashed border-gray-200 rounded-xl">
-            <p className="text-gray-500">Category management coming soon.</p>
-          </div>
+        {/* STUB TABS */}
+        <TabsContent value="categories" className="space-y-4 mt-0">
+          <Card className="bg-white border-gray-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>Your Categories</span>
+
+                <Button
+                  className="gap-2 bg-primary hover:bg-primary/90 text-white shadow-sm"
+                  onClick={() => setLocation("/categories")}
+                >
+                  + Manage Categories
+                </Button>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent>
+              {!categories?.length && (
+                <div className="text-center text-gray-500 py-6">
+                  No categories created yet.
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {categories?.map((cat) => (
+                  <TreeNode key={cat.id} id={cat.id} name={cat.name} />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
-        
+
+
+
         <TabsContent value="info">
-          <div className="p-12 text-center border-2 border-dashed border-gray-200 rounded-xl">
-            <p className="text-gray-500">Business details management coming soon.</p>
+          <div className="p-12 text-center border-2 border-dashed">
+            Business details management coming soon.
           </div>
         </TabsContent>
       </Tabs>
@@ -196,11 +308,128 @@ export default function MyBusiness() {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  if (status === "In Stock") {
-    return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 font-normal">In Stock</Badge>;
+  if (status === "In Stock")
+    return (
+      <Badge className="bg-green-50 text-green-700 border-green-200">
+        In Stock
+      </Badge>
+    );
+
+  if (status === "Low Stock")
+    return (
+      <Badge className="bg-yellow-50 text-yellow-700 border-yellow-200 animate-pulse">
+        Low Stock
+      </Badge>
+    );
+
+  return (
+    <Badge className="bg-red-50 text-red-700 border-red-200">
+      Out of Stock
+    </Badge>
+  );
+}
+function TreeNode({
+  id,
+  name,
+  level = 0
+}: {
+  id: string;
+  name: string;
+  level?: number;
+}) {
+
+  const [open, setOpen] = useState(false);
+  const [children, setChildren] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+
+  async function toggleNode() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      let data;
+
+if (level === 0) {
+  data = await fetchSubcategoriesByCategory(id);
+} else {
+  data = await fetchChildren(id);
+}
+
+      setChildren(data);
+      setOpen(true);
+    } finally {
+      setLoading(false);
+    }
   }
-  if (status === "Low Stock") {
-    return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 font-normal animate-pulse">Low Stock</Badge>;
+
+  async function addChild() {
+    if (!newName.trim()) return;
+    try {
+      setAdding(true);
+      await createSubcategory(id, newName.trim());
+      const updated = await fetchSubcategories(id);
+      setChildren(updated);
+      setNewName("");
+      setOpen(true);
+    } finally {
+      setAdding(false);
+    }
   }
-  return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-normal">Out of Stock</Badge>;
+
+  return (
+    <div className="border rounded-md px-4 py-2 bg-white">
+      {/* HEADER */}
+      <div
+        className="flex items-center justify-between cursor-pointer"
+        onClick={() => toggleNode()}
+      >
+        <span className="font-medium capitalize">
+          {"› ".repeat(level)}
+          {name}
+        </span>
+
+        <span className="text-xs text-gray-400">
+          {loading ? "Loading…" : open ? "Hide" : "View"}
+        </span>
+      </div>
+
+      {/* CHILDREN */}
+      {open && (
+        <div className="mt-3 ml-4 space-y-2 border-l pl-4">
+
+          {!children.length && (
+            <p className="text-sm text-gray-400">No subcategories</p>
+          )}
+
+          {children.map((child) => (
+            <TreeNode
+              key={child.id}
+              id={child.id}
+              name={child.name}
+              level={level + 1}
+            />
+          ))}
+
+          {/* ADD SUB INLINE */}
+          <div className="flex gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
+            <Input
+              placeholder="Add subcategory"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              className="h-9"
+            />
+            <Button disabled={adding} onClick={addChild} className="h-9">
+              +
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

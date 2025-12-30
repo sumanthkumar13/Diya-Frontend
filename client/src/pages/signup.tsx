@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  ArrowRight, 
-  ArrowLeft, 
-  CheckCircle2, 
-  Building2, 
-  Truck, 
-  QrCode, 
-  Upload, 
+import {
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Building2,
+  Truck,
+  QrCode,
+  Upload,
   Loader2,
   ShoppingBag,
   Store
@@ -36,6 +36,24 @@ export default function SignupFlow() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [deliveryModel, setDeliveryModel] = useState<"delivery" | "pickup" | null>(null);
 
+  // Step 1: Owner Details
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+
+  // Step 3: Business Details
+  const [businessName, setBusinessName] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [city, setCity] = useState("");
+  const [fullAddress, setFullAddress] = useState("");
+
+  // Step 5: Payment Setup
+  const [upiId, setUpiId] = useState("");
+  const [qrCodeUrl, setQrCodeUrl] = useState(null); // future file upload
+
   const nextStep = () => {
     setIsLoading(true);
     setTimeout(() => {
@@ -54,8 +72,118 @@ export default function SignupFlow() {
     }
   };
 
+  const sendOtp = async () => {
+    if (mobile.length !== 10) {
+      toast({
+        title: "Invalid Mobile Number",
+        description: "Enter a valid 10-digit phone number.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      const res = await fetch("http://localhost:8081/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: mobile })
+      });
+
+      const data = await res.json();
+
+      toast({
+        title: "OTP Sent",
+        description: "Check backend logs for the OTP.",
+      });
+    } catch (err) {
+      toast({
+        title: "Failed to Send OTP",
+        description: "Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const verifyOtp = async () => {
+    try {
+      const res = await fetch("http://localhost:8081/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: mobile, otp })
+      });
+
+      const data = await res.json();
+
+      if (!data.success) {
+        toast({
+          title: "Invalid OTP",
+          description: "Please try again.",
+          variant: "destructive"
+        });
+        return false;
+      }
+
+      return true;
+
+    } catch (err) {
+      toast({
+        title: "OTP Verification Failed",
+        description: "Try again later.",
+        variant: "destructive"
+      });
+      return false;
+    }
+  };
+
+  const submitRegistration = async () => {
+    const payload = {
+      fullName,
+      email,
+      mobile,
+      password,
+      categories: selectedCategories,
+      businessName,
+      gstin,
+      pincode,
+      city,
+      fullAddress,
+      deliveryModel: deliveryModel?.toUpperCase(),
+      upiId,
+      qrCodeUrl
+    };
+
+    try {
+      const res = await fetch("http://localhost:8081/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+
+      if (!data.success) {
+        toast({
+          title: "Signup Failed",
+          description: data.message,
+          variant: "destructive"
+        });
+        return;
+      }
+
+      toast({ title: "Success", description: "Account created successfully!" });
+      setLocation("/onboarding");
+
+    } catch (err) {
+      toast({
+        title: "Server Error",
+        description: "Try again later.",
+        variant: "destructive"
+      });
+    }
+  };
+
   const renderStep = () => {
-    switch(step) {
+    switch (step) {
       case 1: // Welcome & Owner Details
         return (
           <div className="space-y-6 animate-in fade-in slide-in-from-right-8 duration-500">
@@ -66,28 +194,38 @@ export default function SignupFlow() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Full Name</label>
-                <Input placeholder="Enter your name" className="h-11" />
+                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter your name" className="h-11" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Email Address</label>
+                <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="john@example.com" className="h-11" />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Mobile Number</label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium border-r border-gray-200 pr-2 text-sm">+91</span>
-                    <Input type="tel" placeholder="98765 43210" className="pl-14 h-11" />
+                    <Input value={mobile} onChange={(e) => setMobile(e.target.value)} type="tel" placeholder="98765 43210" className="pl-14 h-11" />
                   </div>
-                  <Button variant="outline" className="h-11 whitespace-nowrap">Send OTP</Button>
+                  <Button variant="outline" onClick={sendOtp} className="h-11 whitespace-nowrap">Send OTP</Button>
                 </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Enter OTP</label>
-                <Input placeholder="• • • • • •" className="h-11 text-center text-lg tracking-widest" maxLength={6} />
+                <Input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="• • • • • •" className="h-11 text-center text-lg tracking-widest" maxLength={6} />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Set Password</label>
-                <Input type="password" placeholder="Create a strong password" className="h-11" />
+                <Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="Create a strong password" className="h-11" />
               </div>
             </div>
-            <Button onClick={nextStep} className="w-full h-12 text-base bg-primary hover:bg-primary/90 shadow-lg shadow-orange-200">
+            <Button
+              onClick={async () => {
+                const ok = await verifyOtp();
+                if (ok) nextStep();
+              }}
+              className="w-full h-12 text-base bg-primary hover:bg-primary/90 shadow-lg shadow-orange-200"
+            >
               {isLoading ? <Loader2 className="animate-spin" /> : "Verify & Continue"}
             </Button>
           </div>
@@ -132,25 +270,25 @@ export default function SignupFlow() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Business Name</label>
-                <Input placeholder="e.g. Sri Lakshmi Traders" className="h-11" />
+                <Input value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="e.g. Sri Lakshmi Traders" className="h-11" />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">GSTIN (Optional)</label>
-                <Input placeholder="22AAAAA0000A1Z5" className="h-11 uppercase" />
+                <Input value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="22AAAAA0000A1Z5" className="h-11 uppercase" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700">Pincode</label>
-                  <Input placeholder="500081" className="h-11" />
+                  <Input value={pincode} onChange={(e) => setPincode(e.target.value)} placeholder="500081" className="h-11" />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700">City</label>
-                  <Input placeholder="Hyderabad" className="h-11" />
+                  <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Hyderabad" className="h-11" />
                 </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Full Address</label>
-                <Input placeholder="Shop No, Street, Area" className="h-11" />
+                <Input value={fullAddress} onChange={(e) => setFullAddress(e.target.value)} placeholder="Shop No, Street, Area" className="h-11" />
               </div>
             </div>
             <Button onClick={nextStep} className="w-full h-12 bg-primary hover:bg-primary/90">
@@ -166,14 +304,14 @@ export default function SignupFlow() {
               <h2 className="text-2xl font-display font-bold text-gray-900">How do you deliver?</h2>
               <p className="text-gray-500 mt-1">Choose your primary delivery model.</p>
             </div>
-            
+
             <div className="grid gap-4">
-              <div 
+              <div
                 onClick={() => setDeliveryModel("delivery")}
                 className={cn(
                   "cursor-pointer p-5 rounded-xl border-2 transition-all flex items-start gap-4 hover:shadow-md",
-                  deliveryModel === "delivery" 
-                    ? "border-primary bg-orange-50/50" 
+                  deliveryModel === "delivery"
+                    ? "border-primary bg-orange-50/50"
                     : "border-gray-100 bg-white hover:border-primary/30"
                 )}
               >
@@ -186,12 +324,12 @@ export default function SignupFlow() {
                 </div>
               </div>
 
-              <div 
+              <div
                 onClick={() => setDeliveryModel("pickup")}
                 className={cn(
                   "cursor-pointer p-5 rounded-xl border-2 transition-all flex items-start gap-4 hover:shadow-md",
-                  deliveryModel === "pickup" 
-                    ? "border-primary bg-orange-50/50" 
+                  deliveryModel === "pickup"
+                    ? "border-primary bg-orange-50/50"
                     : "border-gray-100 bg-white hover:border-primary/30"
                 )}
               >
@@ -234,13 +372,18 @@ export default function SignupFlow() {
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-gray-700">UPI ID (VPA)</label>
-              <Input placeholder="business@okhdfcbank" className="h-11" />
+              <Input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="business@okhdfcbank" className="h-11" />
             </div>
 
-            <Button onClick={nextStep} className="w-full h-12 bg-primary hover:bg-primary/90">
+            <Button
+              onClick={submitRegistration}
+              className="w-full h-12 bg-primary hover:bg-primary/90"
+            >
               Continue
             </Button>
-            <Button variant="ghost" onClick={nextStep} className="w-full text-gray-500">Skip for now</Button>
+            <Button variant="ghost" onClick={submitRegistration} className="w-full text-gray-500">
+              Skip for now
+            </Button>
           </div>
         );
 
@@ -253,7 +396,7 @@ export default function SignupFlow() {
                 <CheckCircle2 className="h-12 w-12" />
               </div>
             </div>
-            
+
             <div className="space-y-2">
               <h2 className="text-3xl font-display font-bold text-gray-900">You're All Set! 🎉</h2>
               <p className="text-gray-500 max-w-xs mx-auto">Your Diya Business account is ready. Start receiving orders today.</p>
@@ -286,7 +429,7 @@ export default function SignupFlow() {
               <ArrowLeft className="h-4 w-4 mr-1" /> Back
             </Button>
           ) : <div />}
-          
+
           {step < 6 && (
             <div className="text-sm font-medium text-gray-400">
               Step {step} of 5
@@ -297,8 +440,8 @@ export default function SignupFlow() {
         <Card className="border-gray-200 shadow-xl shadow-gray-200/50 overflow-hidden">
           {step < 6 && (
             <div className="h-1 bg-gray-100 w-full">
-              <div 
-                className="h-full bg-primary transition-all duration-500 ease-out" 
+              <div
+                className="h-full bg-primary transition-all duration-500 ease-out"
                 style={{ width: `${(step / 5) * 100}%` }}
               />
             </div>

@@ -17,6 +17,9 @@ import LoginPage from "@/pages/login";
 import SignupFlow from "@/pages/signup";
 import OnboardingChecklist from "@/pages/onboarding";
 import NotFound from "@/pages/not-found";
+import AddProductPage from "@/pages/product-new";
+import CategoriesPage from "@/pages/categories";
+import CategoryDetailPage from "./pages/CategoryDetailPage";
 
 function AppLayout({ children }: { children: React.ReactNode }) {
   return <Layout>{children}</Layout>;
@@ -25,39 +28,88 @@ function AppLayout({ children }: { children: React.ReactNode }) {
 function Router() {
   return (
     <Switch>
+      {/* Default Landing Page */}
+      <Route path="/">
+        <LandingPage />
+      </Route>
+
       {/* Public Routes */}
       <Route path="/landing" component={LandingPage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/signup" component={SignupFlow} />
       <Route path="/onboarding" component={OnboardingChecklist} />
 
+      <Route path="/products/new">
+        <AppLayout>
+          <AddProductPage />
+        </AppLayout>
+      </Route>
+
       {/* App Routes (Wrapped in Layout) */}
-      <Route path="/">
-        <AppLayout><Dashboard /></AppLayout>
+      <Route path="/dashboard">
+        <AppLayout>
+          <Dashboard />
+        </AppLayout>
       </Route>
+
+      <Route path="/categories">
+        <AppLayout>
+          <CategoriesPage />
+        </AppLayout>
+      </Route>
+
+      <Route path="/categories/:categoryId" component={CategoryDetailPage} />
+
       <Route path="/orders">
-        <AppLayout><Orders /></AppLayout>
+        <AppLayout>
+          <Orders />
+        </AppLayout>
       </Route>
+
       <Route path="/orders/:id">
-        {(params) => <AppLayout><OrderDetail /></AppLayout>}
+        {(params) => (
+          <AppLayout>
+            <OrderDetail />
+          </AppLayout>
+        )}
       </Route>
+
       <Route path="/retailers">
-        <AppLayout><Retailers /></AppLayout>
+        <AppLayout>
+          <Retailers />
+        </AppLayout>
       </Route>
+
       <Route path="/retailers/:id">
-        {(params) => <AppLayout><RetailerProfile /></AppLayout>}
+        {(params) => (
+          <AppLayout>
+            <RetailerProfile />
+          </AppLayout>
+        )}
       </Route>
+
       <Route path="/khatabook">
-        <AppLayout><Khatabook /></AppLayout>
+        <AppLayout>
+          <Khatabook />
+        </AppLayout>
       </Route>
+
       <Route path="/business">
-        <AppLayout><MyBusiness /></AppLayout>
+        <AppLayout>
+          <MyBusiness />
+        </AppLayout>
       </Route>
+
       <Route path="/analytics">
-        <AppLayout><Analytics /></AppLayout>
+        <AppLayout>
+          <Analytics />
+        </AppLayout>
       </Route>
+
       <Route path="/settings">
-        <AppLayout><SettingsPage /></AppLayout>
+        <AppLayout>
+          <SettingsPage />
+        </AppLayout>
       </Route>
 
       <Route component={NotFound} />
